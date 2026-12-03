@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>analysis</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+</style>
+
+
+<script src="analysis_files/libs/clipboard/clipboard.min.js"></script>
+<script src="analysis_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="analysis_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="analysis_files/libs/quarto-html/popper.min.js"></script>
+<script src="analysis_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="analysis_files/libs/quarto-html/anchor.min.js"></script>
+<link href="analysis_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="analysis_files/libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="analysis_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="analysis_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="analysis_files/libs/bootstrap/bootstrap-917079515d91bccb85b543faf8aa8bb6.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="fullcontent quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content">
+
+
+
+
+<div class="callout callout-style-default callout-important callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Important
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>How to use this document</p>
+<p>This is a commented project template. Run each section in order. The notes marked YOUR INSIGHT are places where you should explain what your results mean. Replace all placeholder text before submitting.</p>
+</div>
+</div>
+<ol type="1">
+<li>Executive Summary</li>
+</ol>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Note
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Project purpose</p>
+<p>Identify meaningful household customer segments, predict which households return during the holdout period, and recommend how the company should allocate a fixed $1,000,000 marketing budget.</p>
+</div>
+</div>
+<p>library(completejourney) library(tidyverse) library(tidymodels) library(factoextra) library(cluster) library(car) library(scales)</p>
+<p>set.seed(167)</p>
+<p>data(demographics) data(transactions_sample) data(products)</p>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Warning
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>YOUR INSIGHT: Write this last</p>
+<p>Summarize the number of households, overall return rate, main segments, logistic regression ROC-AUC, and recommended budget allocation.</p>
+</div>
+</div>
+<ol start="2" type="1">
+<li>Research Design and Business Question</li>
+</ol>
+<p>Research element</p>
+<p>Definition</p>
+<p>Unit of analysis</p>
+<p>One household/customer</p>
+<p>Feature period</p>
+<p>January 1–September 30</p>
+<p>Holdout period</p>
+<p>October 1–December 31</p>
+<p>Outcome</p>
+<p>Whether the household makes at least one holdout-period purchase</p>
+<p>Business decision</p>
+<p>How to allocate $1,000,000 in marketing funds</p>
+<p>Main methods</p>
+<p>PCA, k-means clustering, logistic regression</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Tip
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Why use a holdout period?</p>
+<p>The first nine months describe each household. The final three months represent future behavior and are not used to create the original behavioral predictors.</p>
+</div>
+</div>
+<ol start="3" type="1">
+<li>Data and Customer-Level Feature Construction</li>
+</ol>
+<p>3.1 Inspect the source data</p>
+<p>glimpse(transactions_sample) glimpse(demographics) glimpse(products)</p>
+<p>transactions_sample |&gt; summarise( earliest_date = min(as.Date(transaction_timestamp)), latest_date = max(as.Date(transaction_timestamp)) )</p>
+<p>3.2 Create feature and holdout periods</p>
+<p>feature_start &lt;- as.Date(“2017-01-01”) feature_end &lt;- as.Date(“2017-09-30”) holdout_start &lt;- as.Date(“2017-10-01”) holdout_end &lt;- as.Date(“2017-12-31”)</p>
+<p>transactions &lt;- transactions_sample |&gt; mutate(transaction_date = as.Date(transaction_timestamp)) |&gt; left_join( products |&gt; select(product_id, manufacturer_id, department, brand), by = “product_id” )</p>
+<p>feature_transactions &lt;- transactions |&gt; filter(transaction_date &gt;= feature_start, transaction_date &lt;= feature_end)</p>
+<p>holdout_transactions &lt;- transactions |&gt; filter(transaction_date &gt;= holdout_start, transaction_date &lt;= holdout_end)</p>
+<p>3.3 Create one row per household</p>
+<p>feature_data &lt;- feature_transactions |&gt; group_by(household_id) |&gt; summarise( last_purchase = max(transaction_date), recency = as.integer(feature_end - last_purchase), frequency = n_distinct(basket_id), monetary = sum(sales_value, na.rm = TRUE), product_diversity = n_distinct(product_id), category_count = n_distinct(department), manufacturer_count = n_distinct(manufacturer_id), coupon_transactions = n_distinct( basket_id[coupon_disc != 0 | coupon_match_disc != 0] ), .groups = “drop” ) |&gt; mutate( avg_basket = monetary / frequency, coupon_rate = coupon_transactions / frequency )</p>
+<p>retention_data &lt;- holdout_transactions |&gt; distinct(household_id) |&gt; mutate(retained = 1L)</p>
+<p>customer_data &lt;- feature_data |&gt; left_join(retention_data, by = “household_id”) |&gt; mutate(retained = replace_na(retained, 0L)) |&gt; left_join(demographics, by = “household_id”)</p>
+<p>3.4 Prepare demographic variables</p>
+<p>The demographic ranges are converted to approximate midpoints for numeric analyses.</p>
+<p>customer_data &lt;- customer_data |&gt; mutate( age_mid = case_when( age == “19-24” ~ 21.5, age == “25-34” ~ 29.5, age == “35-44” ~ 39.5, age == “45-54” ~ 49.5, age == “55-64” ~ 59.5, age == “65+” ~ 70, TRUE ~ NA_real_ ), income_mid = case_when( income == “Under 15K” ~ 10, income == “15-24K” ~ 19.5, income == “25-34K” ~ 29.5, income == “35-49K” ~ 42, income == “50-74K” ~ 62, income == “75-99K” ~ 87, income == “100-124K” ~ 112, income == “125-149K” ~ 137, income == “150-174K” ~ 162, income == “175-199K” ~ 187, income == “200-249K” ~ 224, income == “250K+” ~ 275, TRUE ~ NA_real_ ), household_size_numeric = case_when( household_size == “1” ~ 1, household_size == “2” ~ 2, household_size == “3” ~ 3, household_size == “4” ~ 4, household_size == “5+” ~ 5, TRUE ~ NA_real_ ) )</p>
+<p>customer_data |&gt; summarise( households = n(), return_rate = mean(retained), average_monetary_value = mean(monetary, na.rm = TRUE) )</p>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Warning
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>YOUR INSIGHT: Describe the customer dataset</p>
+<p>Explain what one row represents, how many households are included, the overall return rate, and why separating feature and holdout periods is important.</p>
+</div>
+</div>
+<ol start="4" type="1">
+<li>Principal Component Analysis</li>
+</ol>
+<p>PCA summarizes correlated customer behavior variables into fewer mathematical dimensions.</p>
+<p>pca_input &lt;- customer_data |&gt; select( household_id, recency, frequency, monetary, avg_basket, product_diversity, category_count, manufacturer_count, coupon_rate, age_mid, income_mid, household_size_numeric ) |&gt; drop_na()</p>
+<p>pca_variables &lt;- pca_input |&gt; select(-household_id)</p>
+<p>pca_result &lt;- prcomp( pca_variables, center = TRUE, scale. = TRUE )</p>
+<p>4.1 Explained variance</p>
+<p>explained_variance &lt;- tibble( component = paste0(“PC”, seq_along(pca_result<span class="math inline">\(sdev)),
+  variance_explained = pca_result\)</span>sdev^2 / sum(pca_result$sdev^2) ) |&gt; mutate(cumulative_variance = cumsum(variance_explained))</p>
+<p>knitr::kable(explained_variance, digits = 3)</p>
+<p>fviz_eig(pca_result, addlabels = TRUE)</p>
+<p>4.2 PCA loadings</p>
+<p>loadings &lt;- as.data.frame(pca_result$rotation) |&gt; rownames_to_column(“variable”)</p>
+<p>loadings |&gt; select(variable, PC1, PC2, PC3) |&gt; arrange(desc(abs(PC1))) |&gt; knitr::kable(digits = 3)</p>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Warning
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>YOUR INSIGHT: Interpret the principal components</p>
+<p>For each important component, identify the variables with the largest positive and negative loadings. Explain what the component appears to represent.</p>
+<p>Suggested structure:</p>
+<p>PC1 explains approximately <strong><em>% of the variation. It has large loadings for </em></strong> and <strong><em>, so I interpret it as </em></strong>. This interpretation is supported by ___.</p>
+</div>
+</div>
+<p>4.3 Add PCA scores</p>
+<p>pca_scores &lt;- as_tibble(pca_result$x[, 1:3]) |&gt; bind_cols(pca_input |&gt; select(household_id))</p>
+<p>customer_data &lt;- customer_data |&gt; left_join(pca_scores, by = “household_id”)</p>
+<p>ggplot( customer_data |&gt; filter(!is.na(PC1), !is.na(PC2)), aes(PC1, PC2) ) + geom_point(alpha = 0.35) + theme_minimal() + labs( title = “Households on the First Two Principal Components”, x = “PC1”, y = “PC2” )</p>
+<ol start="5" type="1">
+<li>K-Means Clustering</li>
+</ol>
+<p>K-means groups households with similar behavior using the PCA scores.</p>
+<p>cluster_data &lt;- customer_data |&gt; select(household_id, PC1, PC2, PC3) |&gt; drop_na()</p>
+<p>fviz_nbclust( cluster_data |&gt; select(PC1, PC2, PC3), kmeans, method = “wss”, k.max = 6 )</p>
+<p>fviz_nbclust( cluster_data |&gt; select(PC1, PC2, PC3), kmeans, method = “silhouette”, k.max = 6 )</p>
+<section id="change-this-after-reviewing-the-diagnostics." class="level1">
+<h1>CHANGE THIS after reviewing the diagnostics.</h1>
+<p>chosen_k &lt;- 4</p>
+<p>kmeans_result &lt;- kmeans( cluster_data |&gt; select(PC1, PC2, PC3), centers = chosen_k, nstart = 50 )</p>
+<p>cluster_assignments &lt;- cluster_data |&gt; mutate(cluster = factor(kmeans_result$cluster)) |&gt; select(household_id, cluster)</p>
+<p>customer_data &lt;- customer_data |&gt; left_join(cluster_assignments, by = “household_id”)</p>
+<p>fviz_cluster( kmeans_result, data = cluster_data |&gt; select(PC1, PC2, PC3), geom = “point”, ellipse.type = “convex” )</p>
+<p>5.1 Profile the clusters</p>
+<p>cluster_profile &lt;- customer_data |&gt; group_by(cluster) |&gt; summarise( customers = n(), percent_customers = n() / nrow(customer_data), median_recency = median(recency, na.rm = TRUE), median_frequency = median(frequency, na.rm = TRUE), median_monetary = median(monetary, na.rm = TRUE), median_avg_basket = median(avg_basket, na.rm = TRUE), median_product_diversity = median(product_diversity, na.rm = TRUE), return_rate = mean(retained, na.rm = TRUE), .groups = “drop” )</p>
+<p>knitr::kable(cluster_profile, digits = 2)</p>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Warning
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>YOUR INSIGHT: Choose and defend k</p>
+<p>Explain what the elbow plot and silhouette plot suggest, whether any cluster is too small, whether the clusters are actionable, and why you selected the final value of k.</p>
+</div>
+</div>
+<ol start="6" type="1">
+<li>Translate Clusters into Business Segments</li>
+</ol>
+<p>Cluster numbers are mathematical labels. Translate them into categories that suggest business actions.</p>
+<p>segment_labels &lt;- tribble( ~cluster, ~segment, ~marketing_action, 1, “REPLACE WITH YOUR LABEL”, “REPLACE WITH YOUR ACTION”, 2, “REPLACE WITH YOUR LABEL”, “REPLACE WITH YOUR ACTION”, 3, “REPLACE WITH YOUR LABEL”, “REPLACE WITH YOUR ACTION”, 4, “REPLACE WITH YOUR LABEL”, “REPLACE WITH YOUR ACTION” ) |&gt; mutate(cluster = factor(cluster))</p>
+<p>customer_data &lt;- customer_data |&gt; left_join(segment_labels, by = “cluster”)</p>
+<p>segment_summary &lt;- customer_data |&gt; group_by(segment) |&gt; summarise( customers = n(), percent_customers = n() / nrow(customer_data), median_recency = median(recency, na.rm = TRUE), median_frequency = median(frequency, na.rm = TRUE), median_monetary = median(monetary, na.rm = TRUE), return_rate = mean(retained, na.rm = TRUE), .groups = “drop” )</p>
+<p>knitr::kable(segment_summary, digits = 2)</p>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Warning
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>YOUR INSIGHT: Explain each segment</p>
+<p>For every segment, explain what its customers look like, how it differs from the other segments, why the label is appropriate, whether it is valuable, risky, or growth-oriented, and what marketing action should be taken.</p>
+</div>
+</div>
+<ol start="7" type="1">
+<li>Logistic Regression: Predict Future Return</li>
+</ol>
+<p>The logistic model estimates the probability that a household returns during the holdout period.</p>
+<p>model_data &lt;- customer_data |&gt; select( household_id, retained, recency, frequency, monetary, avg_basket, product_diversity, category_count, manufacturer_count, coupon_rate, age_mid, income_mid, household_size_numeric, cluster, segment ) |&gt; mutate( retained = factor(retained, levels = c(0, 1), labels = c(“no”, “yes”)), cluster = factor(cluster), segment = factor(segment) ) |&gt; drop_na()</p>
+<p>model_split &lt;- initial_split(model_data, prop = 0.80, strata = retained) train_data &lt;- training(model_split) test_data &lt;- testing(model_split)</p>
+<p>logistic_model &lt;- logistic_reg(penalty = 0.01, mixture = 0) |&gt; set_engine(“glmnet”) |&gt; set_mode(“classification”)</p>
+<p>logistic_recipe &lt;- recipe( retained ~ ., data = train_data ) |&gt; # The cluster indicator is omitted from this baseline model because it can # create separation. A separate cluster comparison can be added later. step_rm(household_id, segment, cluster) |&gt; step_impute_median(all_numeric_predictors()) |&gt; step_normalize(all_numeric_predictors()) |&gt; step_zv(all_predictors()) |&gt; step_dummy(all_nominal_predictors())</p>
+<p>logistic_workflow &lt;- workflow() |&gt; add_recipe(logistic_recipe) |&gt; add_model(logistic_model)</p>
+<p>logistic_fit &lt;- fit(logistic_workflow, data = train_data)</p>
+<p>7.1 Evaluate the model</p>
+<p>test_predictions &lt;- predict(logistic_fit, test_data, type = “prob”) |&gt; bind_cols(predict(logistic_fit, test_data, type = “class”)) |&gt; bind_cols(test_data |&gt; select(retained))</p>
+<p>metric_set(accuracy, sensitivity, specificity, ppv)( test_predictions, truth = retained, estimate = .pred_class )</p>
+<p>roc_auc(test_predictions, truth = retained, .pred_yes)</p>
+<p>conf_mat( test_predictions, truth = retained, estimate = .pred_class )</p>
+<p>test_predictions |&gt; roc_curve(truth = retained, .pred_yes) |&gt; autoplot()</p>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Warning
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>YOUR INSIGHT: Interpret model performance</p>
+<p>Discuss the ROC-AUC, sensitivity, specificity, precision, confusion matrix, probability cutoff, and consequences of incorrectly targeting or ignoring customers.</p>
+</div>
+</div>
+<p>7.2 Check performance by segment</p>
+<p>test_predictions |&gt; bind_cols(test_data |&gt; select(segment)) |&gt; group_by(segment) |&gt; summarise( customers = n(), predicted_return_rate = mean(.pred_yes), actual_return_rate = mean(retained == “yes”), .groups = “drop” ) |&gt; knitr::kable(digits = 3)</p>
+<p>7.3 Examine multicollinearity</p>
+<p>vif_model &lt;- glm( retained == “yes” ~ recency + frequency + monetary + avg_basket + product_diversity + category_count + manufacturer_count + coupon_rate + age_mid + income_mid + household_size_numeric, data = model_data, family = binomial )</p>
+<p>car::vif(vif_model)</p>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Warning
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>YOUR INSIGHT: Explain multicollinearity</p>
+<p>Discuss whether frequency, monetary value, product diversity, and category count measure overlapping behavior. Explain whether PCA or clusters improve the model, simplify it, or make interpretation more difficult.</p>
+</div>
+</div>
+<ol start="8" type="1">
+<li>Predicted Return Rates and Marketing Allocation</li>
+</ol>
+<p>all_predictions &lt;- predict( logistic_fit, new_data = model_data, type = “prob” ) |&gt; select(.pred_yes) |&gt; bind_cols(model_data |&gt; select(household_id))</p>
+<p>customer_data &lt;- customer_data |&gt; left_join(all_predictions, by = “household_id”) |&gt; rename(predicted_return_probability = .pred_yes)</p>
+<p>segment_prediction_summary &lt;- customer_data |&gt; group_by(segment) |&gt; summarise( customers = n(), predicted_return_rate = mean(predicted_return_probability, na.rm = TRUE), median_monetary = median(monetary, na.rm = TRUE), median_frequency = median(frequency, na.rm = TRUE), median_recency = median(recency, na.rm = TRUE), .groups = “drop” )</p>
+<p>knitr::kable(segment_prediction_summary, digits = 3)</p>
+<p>8.1 Budget proposal</p>
+<p>Replace the example values with your own evidence-based allocation.</p>
+<p>budget_plan &lt;- tribble( ~segment, ~allocation, ~marketing_action, “REPLACE WITH SEGMENT 1”, 250000, “REPLACE WITH ACTION”, “REPLACE WITH SEGMENT 2”, 400000, “REPLACE WITH ACTION”, “REPLACE WITH SEGMENT 3”, 100000, “REPLACE WITH ACTION”, “REPLACE WITH SEGMENT 4”, 250000, “REPLACE WITH ACTION” )</p>
+<p>budget_table &lt;- segment_prediction_summary |&gt; left_join(budget_plan, by = “segment”) |&gt; mutate(percent_budget = allocation / sum(allocation, na.rm = TRUE))</p>
+<p>budget_table |&gt; mutate( allocation = dollar(allocation), percent_budget = percent(percent_budget), predicted_return_rate = percent(predicted_return_rate) ) |&gt; knitr::kable(caption = “Proposed $1 Million Marketing Allocation”)</p>
+<p>stopifnot(sum(budget_plan$allocation) == 1000000)</p>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Warning
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>YOUR INSIGHT: Defend the allocation</p>
+<p>Explain why each segment received its allocation, why the allocation is unequal, why the highest predicted-return group did or did not receive the most money, what action will be used, what metric will determine success, and how you would test whether spending caused additional purchases.</p>
+</div>
+</div>
+<ol start="9" type="1">
+<li>Limitations and Experimental Design</li>
+</ol>
+<p>Discuss limitations such as:</p>
+<p>The data may represent a sample rather than the complete customer base.</p>
+<p>Demographic midpoint values are approximations.</p>
+<p>Return prediction is not the same as incremental marketing response.</p>
+<p>K-means assumes a particular geometric structure.</p>
+<p>The budget allocation is based on assumptions rather than a randomized experiment.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Tip
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Recommended experiment</p>
+<p>Within each segment, randomly assign some households to receive the marketing campaign and others to a control group. Compare purchase rate, revenue, or profit between the groups. This estimates the incremental effect of marketing rather than simply identifying customers who would have returned anyway.</p>
+</div>
+</div>
+<ol start="10" type="1">
+<li>Final Conclusions</li>
+</ol>
+<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Warning
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>YOUR INSIGHT: Final recommendation</p>
+<p>Conclude with a direct recommendation to the company. State which customers should receive the most attention, which should receive low-cost communication, and how the $1,000,000 allocation supports protecting value, encouraging growth, and controlling marketing costs.</p>
+</div>
+</div>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

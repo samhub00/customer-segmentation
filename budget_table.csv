@@ -1,0 +1,3 @@
+segment,customers,predicted_return_rate,median_monetary,median_frequency,median_recency,allocation,percent_budget
+REPLACE WITH YOUR LABEL,801,0.9771014774192168,102.09,21,7,NA,NA
+NA,1527,NA,28.160000000000007,7,28,NA,NA

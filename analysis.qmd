@@ -1,0 +1,571 @@
+::: {.callout-important}
+
+How to use this document
+
+This is a commented project template. Run each section in order. The notes marked YOUR INSIGHT are places where you should explain what your results mean. Replace all placeholder text before submitting.
+:::
+
+1. Executive Summary
+
+::: {.callout-note}
+
+Project purpose
+
+Identify meaningful household customer segments, predict which households return during the holdout period, and recommend how the company should allocate a fixed $1,000,000 marketing budget.
+:::
+
+library(completejourney)
+library(tidyverse)
+library(tidymodels)
+library(factoextra)
+library(cluster)
+library(car)
+library(scales)
+
+set.seed(167)
+
+data(demographics)
+data(transactions_sample)
+data(products)
+
+::: {.callout-warning}
+
+YOUR INSIGHT: Write this last
+
+Summarize the number of households, overall return rate, main segments, logistic regression ROC-AUC, and recommended budget allocation.
+:::
+
+2. Research Design and Business Question
+
+Research element
+
+Definition
+
+Unit of analysis
+
+One household/customer
+
+Feature period
+
+January 1–September 30
+
+Holdout period
+
+October 1–December 31
+
+Outcome
+
+Whether the household makes at least one holdout-period purchase
+
+Business decision
+
+How to allocate $1,000,000 in marketing funds
+
+Main methods
+
+PCA, k-means clustering, logistic regression
+
+::: {.callout-tip}
+
+Why use a holdout period?
+
+The first nine months describe each household. The final three months represent future behavior and are not used to create the original behavioral predictors.
+:::
+
+3. Data and Customer-Level Feature Construction
+
+3.1 Inspect the source data
+
+glimpse(transactions_sample)
+glimpse(demographics)
+glimpse(products)
+
+transactions_sample |>
+  summarise(
+    earliest_date = min(as.Date(transaction_timestamp)),
+    latest_date = max(as.Date(transaction_timestamp))
+  )
+
+3.2 Create feature and holdout periods
+
+feature_start <- as.Date("2017-01-01")
+feature_end <- as.Date("2017-09-30")
+holdout_start <- as.Date("2017-10-01")
+holdout_end <- as.Date("2017-12-31")
+
+transactions <- transactions_sample |>
+  mutate(transaction_date = as.Date(transaction_timestamp)) |>
+  left_join(
+    products |>
+      select(product_id, manufacturer_id, department, brand),
+    by = "product_id"
+  )
+
+feature_transactions <- transactions |>
+  filter(transaction_date >= feature_start,
+         transaction_date <= feature_end)
+
+holdout_transactions <- transactions |>
+  filter(transaction_date >= holdout_start,
+         transaction_date <= holdout_end)
+
+3.3 Create one row per household
+
+feature_data <- feature_transactions |>
+  group_by(household_id) |>
+  summarise(
+    last_purchase = max(transaction_date),
+    recency = as.integer(feature_end - last_purchase),
+    frequency = n_distinct(basket_id),
+    monetary = sum(sales_value, na.rm = TRUE),
+    product_diversity = n_distinct(product_id),
+    category_count = n_distinct(department),
+    manufacturer_count = n_distinct(manufacturer_id),
+    coupon_transactions = n_distinct(
+      basket_id[coupon_disc != 0 | coupon_match_disc != 0]
+    ),
+    .groups = "drop"
+  ) |>
+  mutate(
+    avg_basket = monetary / frequency,
+    coupon_rate = coupon_transactions / frequency
+  )
+
+retention_data <- holdout_transactions |>
+  distinct(household_id) |>
+  mutate(retained = 1L)
+
+customer_data <- feature_data |>
+  left_join(retention_data, by = "household_id") |>
+  mutate(retained = replace_na(retained, 0L)) |>
+  left_join(demographics, by = "household_id")
+
+3.4 Prepare demographic variables
+
+The demographic ranges are converted to approximate midpoints for numeric analyses.
+
+customer_data <- customer_data |>
+  mutate(
+    age_mid = case_when(
+      age == "19-24" ~ 21.5,
+      age == "25-34" ~ 29.5,
+      age == "35-44" ~ 39.5,
+      age == "45-54" ~ 49.5,
+      age == "55-64" ~ 59.5,
+      age == "65+" ~ 70,
+      TRUE ~ NA_real_
+    ),
+    income_mid = case_when(
+      income == "Under 15K" ~ 10,
+      income == "15-24K" ~ 19.5,
+      income == "25-34K" ~ 29.5,
+      income == "35-49K" ~ 42,
+      income == "50-74K" ~ 62,
+      income == "75-99K" ~ 87,
+      income == "100-124K" ~ 112,
+      income == "125-149K" ~ 137,
+      income == "150-174K" ~ 162,
+      income == "175-199K" ~ 187,
+      income == "200-249K" ~ 224,
+      income == "250K+" ~ 275,
+      TRUE ~ NA_real_
+    ),
+    household_size_numeric = case_when(
+      household_size == "1" ~ 1,
+      household_size == "2" ~ 2,
+      household_size == "3" ~ 3,
+      household_size == "4" ~ 4,
+      household_size == "5+" ~ 5,
+      TRUE ~ NA_real_
+    )
+  )
+
+customer_data |>
+  summarise(
+    households = n(),
+    return_rate = mean(retained),
+    average_monetary_value = mean(monetary, na.rm = TRUE)
+  )
+
+::: {.callout-warning}
+
+YOUR INSIGHT: Describe the customer dataset
+
+Explain what one row represents, how many households are included, the overall return rate, and why separating feature and holdout periods is important.
+:::
+
+4. Principal Component Analysis
+
+PCA summarizes correlated customer behavior variables into fewer mathematical dimensions.
+
+pca_input <- customer_data |>
+  select(
+    household_id,
+    recency, frequency, monetary, avg_basket,
+    product_diversity, category_count, manufacturer_count,
+    coupon_rate, age_mid, income_mid, household_size_numeric
+  ) |>
+  drop_na()
+
+pca_variables <- pca_input |>
+  select(-household_id)
+
+pca_result <- prcomp(
+  pca_variables,
+  center = TRUE,
+  scale. = TRUE
+)
+
+4.1 Explained variance
+
+explained_variance <- tibble(
+  component = paste0("PC", seq_along(pca_result$sdev)),
+  variance_explained = pca_result$sdev^2 /
+    sum(pca_result$sdev^2)
+) |>
+  mutate(cumulative_variance = cumsum(variance_explained))
+
+knitr::kable(explained_variance, digits = 3)
+
+fviz_eig(pca_result, addlabels = TRUE)
+
+4.2 PCA loadings
+
+loadings <- as.data.frame(pca_result$rotation) |>
+  rownames_to_column("variable")
+
+loadings |>
+  select(variable, PC1, PC2, PC3) |>
+  arrange(desc(abs(PC1))) |>
+  knitr::kable(digits = 3)
+
+::: {.callout-warning}
+
+YOUR INSIGHT: Interpret the principal components
+
+For each important component, identify the variables with the largest positive and negative loadings. Explain what the component appears to represent.
+
+Suggested structure:
+
+PC1 explains approximately ___% of the variation. It has large loadings for ___ and ___, so I interpret it as ___. This interpretation is supported by ___.
+:::
+
+4.3 Add PCA scores
+
+pca_scores <- as_tibble(pca_result$x[, 1:3]) |>
+  bind_cols(pca_input |> select(household_id))
+
+customer_data <- customer_data |>
+  left_join(pca_scores, by = "household_id")
+
+ggplot(
+  customer_data |> filter(!is.na(PC1), !is.na(PC2)),
+  aes(PC1, PC2)
+) +
+  geom_point(alpha = 0.35) +
+  theme_minimal() +
+  labs(
+    title = "Households on the First Two Principal Components",
+    x = "PC1", y = "PC2"
+  )
+
+5. K-Means Clustering
+
+K-means groups households with similar behavior using the PCA scores.
+
+cluster_data <- customer_data |>
+  select(household_id, PC1, PC2, PC3) |>
+  drop_na()
+
+fviz_nbclust(
+  cluster_data |> select(PC1, PC2, PC3),
+  kmeans, method = "wss", k.max = 6
+)
+
+fviz_nbclust(
+  cluster_data |> select(PC1, PC2, PC3),
+  kmeans, method = "silhouette", k.max = 6
+)
+
+# CHANGE THIS after reviewing the diagnostics.
+chosen_k <- 4
+
+kmeans_result <- kmeans(
+  cluster_data |> select(PC1, PC2, PC3),
+  centers = chosen_k,
+  nstart = 50
+)
+
+cluster_assignments <- cluster_data |>
+  mutate(cluster = factor(kmeans_result$cluster)) |>
+  select(household_id, cluster)
+
+customer_data <- customer_data |>
+  left_join(cluster_assignments, by = "household_id")
+
+fviz_cluster(
+  kmeans_result,
+  data = cluster_data |> select(PC1, PC2, PC3),
+  geom = "point",
+  ellipse.type = "convex"
+)
+
+5.1 Profile the clusters
+
+cluster_profile <- customer_data |>
+  group_by(cluster) |>
+  summarise(
+    customers = n(),
+    percent_customers = n() / nrow(customer_data),
+    median_recency = median(recency, na.rm = TRUE),
+    median_frequency = median(frequency, na.rm = TRUE),
+    median_monetary = median(monetary, na.rm = TRUE),
+    median_avg_basket = median(avg_basket, na.rm = TRUE),
+    median_product_diversity = median(product_diversity, na.rm = TRUE),
+    return_rate = mean(retained, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+knitr::kable(cluster_profile, digits = 2)
+
+::: {.callout-warning}
+
+YOUR INSIGHT: Choose and defend k
+
+Explain what the elbow plot and silhouette plot suggest, whether any cluster is too small, whether the clusters are actionable, and why you selected the final value of k.
+:::
+
+6. Translate Clusters into Business Segments
+
+Cluster numbers are mathematical labels. Translate them into categories that suggest business actions.
+
+segment_labels <- tribble(
+  ~cluster, ~segment, ~marketing_action,
+  1, "REPLACE WITH YOUR LABEL", "REPLACE WITH YOUR ACTION",
+  2, "REPLACE WITH YOUR LABEL", "REPLACE WITH YOUR ACTION",
+  3, "REPLACE WITH YOUR LABEL", "REPLACE WITH YOUR ACTION",
+  4, "REPLACE WITH YOUR LABEL", "REPLACE WITH YOUR ACTION"
+) |>
+  mutate(cluster = factor(cluster))
+
+customer_data <- customer_data |>
+  left_join(segment_labels, by = "cluster")
+
+segment_summary <- customer_data |>
+  group_by(segment) |>
+  summarise(
+    customers = n(),
+    percent_customers = n() / nrow(customer_data),
+    median_recency = median(recency, na.rm = TRUE),
+    median_frequency = median(frequency, na.rm = TRUE),
+    median_monetary = median(monetary, na.rm = TRUE),
+    return_rate = mean(retained, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+knitr::kable(segment_summary, digits = 2)
+
+::: {.callout-warning}
+
+YOUR INSIGHT: Explain each segment
+
+For every segment, explain what its customers look like, how it differs from the other segments, why the label is appropriate, whether it is valuable, risky, or growth-oriented, and what marketing action should be taken.
+:::
+
+7. Logistic Regression: Predict Future Return
+
+The logistic model estimates the probability that a household returns during the holdout period.
+
+model_data <- customer_data |>
+  select(
+    household_id, retained, recency, frequency, monetary,
+    avg_basket, product_diversity, category_count,
+    manufacturer_count, coupon_rate, age_mid, income_mid,
+    household_size_numeric, cluster, segment
+  ) |>
+  mutate(
+    retained = factor(retained, levels = c(0, 1), labels = c("no", "yes")),
+    cluster = factor(cluster),
+    segment = factor(segment)
+  ) |>
+  drop_na()
+
+model_split <- initial_split(model_data, prop = 0.80, strata = retained)
+train_data <- training(model_split)
+test_data <- testing(model_split)
+
+logistic_model <- logistic_reg(penalty = 0.01, mixture = 0) |>
+  set_engine("glmnet") |>
+  set_mode("classification")
+
+logistic_recipe <- recipe(
+  retained ~ .,
+  data = train_data
+) |>
+  # The cluster indicator is omitted from this baseline model because it can
+  # create separation. A separate cluster comparison can be added later.
+  step_rm(household_id, segment, cluster) |>
+  step_impute_median(all_numeric_predictors()) |>
+  step_normalize(all_numeric_predictors()) |>
+  step_zv(all_predictors()) |>
+  step_dummy(all_nominal_predictors())
+
+logistic_workflow <- workflow() |>
+  add_recipe(logistic_recipe) |>
+  add_model(logistic_model)
+
+logistic_fit <- fit(logistic_workflow, data = train_data)
+
+7.1 Evaluate the model
+
+test_predictions <- predict(logistic_fit, test_data, type = "prob") |>
+  bind_cols(predict(logistic_fit, test_data, type = "class")) |>
+  bind_cols(test_data |> select(retained))
+
+metric_set(accuracy, sensitivity, specificity, ppv)(
+  test_predictions,
+  truth = retained,
+  estimate = .pred_class
+)
+
+roc_auc(test_predictions, truth = retained, .pred_yes)
+
+conf_mat(
+  test_predictions,
+  truth = retained,
+  estimate = .pred_class
+)
+
+test_predictions |>
+  roc_curve(truth = retained, .pred_yes) |>
+  autoplot()
+
+::: {.callout-warning}
+
+YOUR INSIGHT: Interpret model performance
+
+Discuss the ROC-AUC, sensitivity, specificity, precision, confusion matrix, probability cutoff, and consequences of incorrectly targeting or ignoring customers.
+:::
+
+7.2 Check performance by segment
+
+test_predictions |>
+  bind_cols(test_data |> select(segment)) |>
+  group_by(segment) |>
+  summarise(
+    customers = n(),
+    predicted_return_rate = mean(.pred_yes),
+    actual_return_rate = mean(retained == "yes"),
+    .groups = "drop"
+  ) |>
+  knitr::kable(digits = 3)
+
+7.3 Examine multicollinearity
+
+vif_model <- glm(
+  retained == "yes" ~ recency + frequency + monetary + avg_basket +
+    product_diversity + category_count + manufacturer_count + coupon_rate +
+    age_mid + income_mid + household_size_numeric,
+  data = model_data,
+  family = binomial
+)
+
+car::vif(vif_model)
+
+::: {.callout-warning}
+
+YOUR INSIGHT: Explain multicollinearity
+
+Discuss whether frequency, monetary value, product diversity, and category count measure overlapping behavior. Explain whether PCA or clusters improve the model, simplify it, or make interpretation more difficult.
+:::
+
+8. Predicted Return Rates and Marketing Allocation
+
+all_predictions <- predict(
+  logistic_fit,
+  new_data = model_data,
+  type = "prob"
+) |>
+  select(.pred_yes) |>
+  bind_cols(model_data |> select(household_id))
+
+customer_data <- customer_data |>
+  left_join(all_predictions, by = "household_id") |>
+  rename(predicted_return_probability = .pred_yes)
+
+segment_prediction_summary <- customer_data |>
+  group_by(segment) |>
+  summarise(
+    customers = n(),
+    predicted_return_rate = mean(predicted_return_probability, na.rm = TRUE),
+    median_monetary = median(monetary, na.rm = TRUE),
+    median_frequency = median(frequency, na.rm = TRUE),
+    median_recency = median(recency, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+knitr::kable(segment_prediction_summary, digits = 3)
+
+8.1 Budget proposal
+
+Replace the example values with your own evidence-based allocation.
+
+budget_plan <- tribble(
+  ~segment, ~allocation, ~marketing_action,
+  "REPLACE WITH SEGMENT 1", 250000, "REPLACE WITH ACTION",
+  "REPLACE WITH SEGMENT 2", 400000, "REPLACE WITH ACTION",
+  "REPLACE WITH SEGMENT 3", 100000, "REPLACE WITH ACTION",
+  "REPLACE WITH SEGMENT 4", 250000, "REPLACE WITH ACTION"
+)
+
+budget_table <- segment_prediction_summary |>
+  left_join(budget_plan, by = "segment") |>
+  mutate(percent_budget = allocation / sum(allocation, na.rm = TRUE))
+
+budget_table |>
+  mutate(
+    allocation = dollar(allocation),
+    percent_budget = percent(percent_budget),
+    predicted_return_rate = percent(predicted_return_rate)
+  ) |>
+  knitr::kable(caption = "Proposed $1 Million Marketing Allocation")
+
+stopifnot(sum(budget_plan$allocation) == 1000000)
+
+::: {.callout-warning}
+
+YOUR INSIGHT: Defend the allocation
+
+Explain why each segment received its allocation, why the allocation is unequal, why the highest predicted-return group did or did not receive the most money, what action will be used, what metric will determine success, and how you would test whether spending caused additional purchases.
+:::
+
+9. Limitations and Experimental Design
+
+Discuss limitations such as:
+
+The data may represent a sample rather than the complete customer base.
+
+Demographic midpoint values are approximations.
+
+Return prediction is not the same as incremental marketing response.
+
+K-means assumes a particular geometric structure.
+
+The budget allocation is based on assumptions rather than a randomized experiment.
+
+::: {.callout-tip}
+
+Recommended experiment
+
+Within each segment, randomly assign some households to receive the marketing campaign and others to a control group. Compare purchase rate, revenue, or profit between the groups. This estimates the incremental effect of marketing rather than simply identifying customers who would have returned anyway.
+:::
+
+10. Final Conclusions
+
+::: {.callout-warning}
+
+YOUR INSIGHT: Final recommendation
+
+Conclude with a direct recommendation to the company. State which customers should receive the most attention, which should receive low-cost communication, and how the $1,000,000 allocation supports protecting value, encouraging growth, and controlling marketing costs.
+:::
+
