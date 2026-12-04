@@ -1,19 +1,27 @@
-::: {.callout-important}
+---
+title: "Project 3: Customer Segmentation, Retention Modeling, and Marketing Allocation"
+subtitle: "Using PCA, k-means clustering, and logistic regression to make a $1 million marketing decision"
+author: "Sam Hubler"
+format:
+  html:
+    toc: true
+    code-fold: true
+    theme: cosmo
+execute:
+  echo: true
+  warning: false
+  message: false
+---
 
-How to use this document
+# 1. Executive Summary
 
-This is a commented project template. Run each section in order. The notes marked YOUR INSIGHT are places where you should explain what your results mean. Replace all placeholder text before submitting.
+::: callout-note
+## Project purpose
+
+The purpose of this project is to identify shopping habits and predict whether someone will return to shop during the holdout period. Not only are we predicting their return but using those predictions to best allocate our marketing budget of \$1,000,000. By identifying meaningful household customer segments we can divide our customer base into groups and target our advertising accordingly.
 :::
 
-1. Executive Summary
-
-::: {.callout-note}
-
-Project purpose
-
-Identify meaningful household customer segments, predict which households return during the holdout period, and recommend how the company should allocate a fixed $1,000,000 marketing budget.
-:::
-
+```{r}
 library(completejourney)
 library(tidyverse)
 library(tidymodels)
@@ -27,55 +35,38 @@ set.seed(167)
 data(demographics)
 data(transactions_sample)
 data(products)
+```
 
-::: {.callout-warning}
-
-YOUR INSIGHT: Write this last
+::: callout-warning
+## YOUR INSIGHT: Write this last
 
 Summarize the number of households, overall return rate, main segments, logistic regression ROC-AUC, and recommended budget allocation.
 :::
 
-2. Research Design and Business Question
+# 2. Research Design and Business Question
 
-Research element
+| Research element | Definition |
+|------------------------------------|------------------------------------|
+| Unit of analysis | One household/customer |
+| Feature period | January 1–September 30 |
+| Holdout period | October 1–December 31 |
+| Outcome | Whether the household makes at least one holdout-period purchase |
+| Business decision | How to allocate \$1,000,000 in marketing funds |
+| Main methods | PCA, k-means clustering, logistic regression |
 
-Definition
-
-Unit of analysis
-
-One household/customer
-
-Feature period
-
-January 1–September 30
-
-Holdout period
-
-October 1–December 31
-
-Outcome
-
-Whether the household makes at least one holdout-period purchase
-
-Business decision
-
-How to allocate $1,000,000 in marketing funds
-
-Main methods
-
-PCA, k-means clustering, logistic regression
-
-::: {.callout-tip}
-
-Why use a holdout period?
+::: callout-tip
+## Why use a holdout period?
 
 The first nine months describe each household. The final three months represent future behavior and are not used to create the original behavioral predictors.
 :::
 
-3. Data and Customer-Level Feature Construction
+# 3. Data and Customer-Level Feature Construction
 
-3.1 Inspect the source data
+The dataset is a collection of records across 2328 households. It includes different transactions records, return rate, and more. When we create our holdout period we are predicting whether they returned not unlike a train/test split used in machine learning. We are removing their return rate from the holdout period because that is our model's target variable and we need to make sure the model is not memorizing the exact answers but instead learning the patterns.
 
+## 3.1 Inspect the source data
+
+```{r}
 glimpse(transactions_sample)
 glimpse(demographics)
 glimpse(products)
@@ -85,9 +76,11 @@ transactions_sample |>
     earliest_date = min(as.Date(transaction_timestamp)),
     latest_date = max(as.Date(transaction_timestamp))
   )
+```
 
-3.2 Create feature and holdout periods
+## 3.2 Create feature and holdout periods
 
+```{r}
 feature_start <- as.Date("2017-01-01")
 feature_end <- as.Date("2017-09-30")
 holdout_start <- as.Date("2017-10-01")
@@ -108,9 +101,11 @@ feature_transactions <- transactions |>
 holdout_transactions <- transactions |>
   filter(transaction_date >= holdout_start,
          transaction_date <= holdout_end)
+```
 
-3.3 Create one row per household
+## 3.3 Create one row per household
 
+```{r}
 feature_data <- feature_transactions |>
   group_by(household_id) |>
   summarise(
@@ -139,11 +134,13 @@ customer_data <- feature_data |>
   left_join(retention_data, by = "household_id") |>
   mutate(retained = replace_na(retained, 0L)) |>
   left_join(demographics, by = "household_id")
+```
 
-3.4 Prepare demographic variables
+## 3.4 Prepare demographic variables
 
 The demographic ranges are converted to approximate midpoints for numeric analyses.
 
+```{r}
 customer_data <- customer_data |>
   mutate(
     age_mid = case_when(
@@ -186,38 +183,40 @@ customer_data |>
     return_rate = mean(retained),
     average_monetary_value = mean(monetary, na.rm = TRUE)
   )
+```
 
-::: {.callout-warning}
-
-YOUR INSIGHT: Describe the customer dataset
-
-Explain what one row represents, how many households are included, the overall return rate, and why separating feature and holdout periods is important.
-:::
-
-4. Principal Component Analysis
+# 4. Principal Component Analysis
 
 PCA summarizes correlated customer behavior variables into fewer mathematical dimensions.
 
+```{r}
 pca_input <- customer_data |>
   select(
     household_id,
     recency, frequency, monetary, avg_basket,
     product_diversity, category_count, manufacturer_count,
     coupon_rate, age_mid, income_mid, household_size_numeric
-  ) |>
-  drop_na()
+  )
 
 pca_variables <- pca_input |>
-  select(-household_id)
+  select(-household_id) |>
+  mutate(across(
+    everything(),
+    ~ replace_na(.x, median(.x, na.rm = TRUE))
+  ))
 
 pca_result <- prcomp(
   pca_variables,
   center = TRUE,
   scale. = TRUE
 )
+```
 
-4.1 Explained variance
+Each row represents one household rather than one individual transaction. The feature period, January through September, is used to calculate previous customer behavior such as recency, frequency, and total spending. The holdout period, October through December, is used only to determine whether the household returned. This prevents future behavior from being used to create the predictors. The final household count and return rate should be taken directly from the summary table above.
 
+## 4.1 Explained variance
+
+```{r}
 explained_variance <- tibble(
   component = paste0("PC", seq_along(pca_result$sdev)),
   variance_explained = pca_result$sdev^2 /
@@ -226,11 +225,15 @@ explained_variance <- tibble(
   mutate(cumulative_variance = cumsum(variance_explained))
 
 knitr::kable(explained_variance, digits = 3)
+```
 
+```{r}
 fviz_eig(pca_result, addlabels = TRUE)
+```
 
-4.2 PCA loadings
+## 4.2 PCA loadings
 
+```{r}
 loadings <- as.data.frame(pca_result$rotation) |>
   rownames_to_column("variable")
 
@@ -238,20 +241,17 @@ loadings |>
   select(variable, PC1, PC2, PC3) |>
   arrange(desc(abs(PC1))) |>
   knitr::kable(digits = 3)
+```
 
-::: {.callout-warning}
+PC1 appears to represent overall shopping engagement or historical customer value. It has strong positive loadings for product diversity, manufacturer count, monetary value, frequency, and category count. Households with high PC1 scores tend to shop more frequently, spend more, and purchase a broader range of products. The negative loading for recency is smaller, but it is directionally consistent with high-PC1 households being more recently active because lower recency means a more recent purchase.
 
-YOUR INSIGHT: Interpret the principal components
+PC2 appears to represent household size and shopping style. Its strongest negative loadings are for household size, average basket value, income, and coupon rate. Lower PC2 scores are therefore associated with larger households, larger shopping trips, higher estimated income, and greater coupon use. This may be consistent with family-oriented or promotion-sensitive shopping, but the component alone does not prove that a household has children.
 
-For each important component, identify the variables with the largest positive and negative loadings. Explain what the component appears to represent.
+PC3 is primarily an age and demographic dimension because age has the largest loading. Higher PC3 scores are associated with older customers, higher estimated income, smaller households, and somewhat larger average baskets. Monetary value has only a small PC3 loading, so PC3 should not be described as primarily a spending component.
 
-Suggested structure:
+## 4.3 Add PCA scores
 
-PC1 explains approximately ___% of the variation. It has large loadings for ___ and ___, so I interpret it as ___. This interpretation is supported by ___.
-:::
-
-4.3 Add PCA scores
-
+```{r}
 pca_scores <- as_tibble(pca_result$x[, 1:3]) |>
   bind_cols(pca_input |> select(household_id))
 
@@ -266,13 +266,16 @@ ggplot(
   theme_minimal() +
   labs(
     title = "Households on the First Two Principal Components",
-    x = "PC1", y = "PC2"
+    x = "PC1",
+    y = "PC2"
   )
+```
 
-5. K-Means Clustering
+# 5. K-Means Clustering
 
 K-means groups households with similar behavior using the PCA scores.
 
+```{r}
 cluster_data <- customer_data |>
   select(household_id, PC1, PC2, PC3) |>
   drop_na()
@@ -286,7 +289,9 @@ fviz_nbclust(
   cluster_data |> select(PC1, PC2, PC3),
   kmeans, method = "silhouette", k.max = 6
 )
+```
 
+```{r}
 # CHANGE THIS after reviewing the diagnostics.
 chosen_k <- 4
 
@@ -301,6 +306,7 @@ cluster_assignments <- cluster_data |>
   select(household_id, cluster)
 
 customer_data <- customer_data |>
+  select(-any_of(c("cluster", "cluster.x", "cluster.y"))) |>
   left_join(cluster_assignments, by = "household_id")
 
 fviz_cluster(
@@ -309,9 +315,11 @@ fviz_cluster(
   geom = "point",
   ellipse.type = "convex"
 )
+```
 
-5.1 Profile the clusters
+## 5.1 Profile the clusters
 
+```{r}
 cluster_profile <- customer_data |>
   group_by(cluster) |>
   summarise(
@@ -327,24 +335,21 @@ cluster_profile <- customer_data |>
   )
 
 knitr::kable(cluster_profile, digits = 2)
+```
 
-::: {.callout-warning}
+The final value of k should be selected using both statistical evidence and business usefulness. The elbow plot shows when additional clusters stop producing a large reduction in within-cluster variation, while the silhouette plot measures how well separated the groups are. I also checked whether the cluster sizes were large enough to support separate marketing actions. A cluster should not be selected solely because it looks attractive on a graph; it should also represent a meaningful and reasonably sized customer group. The customer counts should be checked after missing PCA values have been handled so that households in an NA row are not mistakenly treated as a separate group.
 
-YOUR INSIGHT: Choose and defend k
-
-Explain what the elbow plot and silhouette plot suggest, whether any cluster is too small, whether the clusters are actionable, and why you selected the final value of k.
-:::
-
-6. Translate Clusters into Business Segments
+# 6. Translate Clusters into Business Segments
 
 Cluster numbers are mathematical labels. Translate them into categories that suggest business actions.
 
+```{r}
 segment_labels <- tribble(
   ~cluster, ~segment, ~marketing_action,
-  1, "REPLACE WITH YOUR LABEL", "REPLACE WITH YOUR ACTION",
-  2, "REPLACE WITH YOUR LABEL", "REPLACE WITH YOUR ACTION",
-  3, "REPLACE WITH YOUR LABEL", "REPLACE WITH YOUR ACTION",
-  4, "REPLACE WITH YOUR LABEL", "REPLACE WITH YOUR ACTION"
+  1, "Loyal Customers", "Frequent Shopper Rewards Doubled",
+  2, "Bargain Customers", "Coupons in Newspaper",
+  3, "Fleeting Customers", "Text-based Marketing",
+  4, "Prospective Customers", "New Customer Promo"
 ) |>
   mutate(cluster = factor(cluster))
 
@@ -364,46 +369,65 @@ segment_summary <- customer_data |>
   )
 
 knitr::kable(segment_summary, digits = 2)
+```
 
-::: {.callout-warning}
+The segment labels are based on the cluster profile rather than the cluster itself. A group with high spending, high frequency, broad product diversity, and recent purchases could be described as 'Loyal Customers'. A group with moderate spending and high coupon use could be described as promotion driven customers or 'Bargain Customers'. A group with high historical spending but high recency (longer time since last visit) can be categorized as valuable customers at risk of leaving or 'Fleeting Customers'. Finally the group with low spending, frequency and engagement can be labeled as 'Prospective Customers'.
 
-YOUR INSIGHT: Explain each segment
-
-For every segment, explain what its customers look like, how it differs from the other segments, why the label is appropriate, whether it is valuable, risky, or growth-oriented, and what marketing action should be taken.
-:::
-
-7. Logistic Regression: Predict Future Return
+# 7. Logistic Regression: Predict Future Return
 
 The logistic model estimates the probability that a household returns during the holdout period.
 
+```{r}
 model_data <- customer_data |>
   select(
-    household_id, retained, recency, frequency, monetary,
-    avg_basket, product_diversity, category_count,
-    manufacturer_count, coupon_rate, age_mid, income_mid,
-    household_size_numeric, cluster, segment
+    household_id,
+    retained,
+    recency,
+    frequency,
+    monetary,
+    avg_basket,
+    product_diversity,
+    category_count,
+    manufacturer_count,
+    coupon_rate,
+    age_mid,
+    income_mid,
+    household_size_numeric,
+    cluster,
+    segment
   ) |>
   mutate(
-    retained = factor(retained, levels = c(0, 1), labels = c("no", "yes")),
+    retained = factor(
+      retained,
+      levels = c(0, 1),
+      labels = c("no", "yes")
+    ),
     cluster = factor(cluster),
-    segment = factor(segment)
+    segment = factor(segment),
+    
+    log_monetary = log1p(monetary),
+    log_frequency = log1p(frequency),
+    log_product_diversity = log1p(product_diversity),
+    recency_squared = recency^2,
+    frequency_recency = frequency * recency,
+    coupon_recency = coupon_rate * recency
   ) |>
   drop_na()
 
 model_split <- initial_split(model_data, prop = 0.80, strata = retained)
 train_data <- training(model_split)
 test_data <- testing(model_split)
+```
 
-logistic_model <- logistic_reg(penalty = 0.01, mixture = 0) |>
-  set_engine("glmnet") |>
+```{r}
+logistic_model <- logistic_reg() |>
+  set_engine("glm") |>
   set_mode("classification")
 
 logistic_recipe <- recipe(
   retained ~ .,
   data = train_data
 ) |>
-  # The cluster indicator is omitted from this baseline model because it can
-  # create separation. A separate cluster comparison can be added later.
   step_rm(household_id, segment, cluster) |>
   step_impute_median(all_numeric_predictors()) |>
   step_normalize(all_numeric_predictors()) |>
@@ -414,10 +438,15 @@ logistic_workflow <- workflow() |>
   add_recipe(logistic_recipe) |>
   add_model(logistic_model)
 
-logistic_fit <- fit(logistic_workflow, data = train_data)
+logistic_fit <- fit(
+  logistic_workflow,
+  data = train_data
+)
+```
 
-7.1 Evaluate the model
+## 7.1 Evaluate the model
 
+```{r}
 test_predictions <- predict(logistic_fit, test_data, type = "prob") |>
   bind_cols(predict(logistic_fit, test_data, type = "class")) |>
   bind_cols(test_data |> select(retained))
@@ -435,20 +464,52 @@ conf_mat(
   truth = retained,
   estimate = .pred_class
 )
+```
 
+## 7.2 Cross-validation
+
+Cross-validation checks whether model performance is consistent across several train/test partitions.
+
+```{r}
+cv_folds <- vfold_cv(
+  model_data,
+  v = 5,
+  strata = retained
+)
+
+cv_results <- fit_resamples(
+  logistic_workflow,
+  resamples = cv_folds,
+  metrics = metric_set(
+    roc_auc,
+    accuracy,
+    sens,
+    spec
+  ),
+  control = control_resamples(
+    save_pred = TRUE
+  )
+)
+
+collect_metrics(cv_results) |>
+  knitr::kable(digits = 3)
+```
+
+```{r}
 test_predictions |>
   roc_curve(truth = retained, .pred_yes) |>
   autoplot()
+```
 
-::: {.callout-warning}
-
-YOUR INSIGHT: Interpret model performance
+::: callout-warning
+## YOUR INSIGHT: Interpret model performance
 
 Discuss the ROC-AUC, sensitivity, specificity, precision, confusion matrix, probability cutoff, and consequences of incorrectly targeting or ignoring customers.
 :::
 
-7.2 Check performance by segment
+## 7.3 Check performance by segment
 
+```{r}
 test_predictions |>
   bind_cols(test_data |> select(segment)) |>
   group_by(segment) |>
@@ -459,9 +520,11 @@ test_predictions |>
     .groups = "drop"
   ) |>
   knitr::kable(digits = 3)
+```
 
-7.3 Examine multicollinearity
+## 7.4 Examine multicollinearity
 
+```{r}
 vif_model <- glm(
   retained == "yes" ~ recency + frequency + monetary + avg_basket +
     product_diversity + category_count + manufacturer_count + coupon_rate +
@@ -471,16 +534,13 @@ vif_model <- glm(
 )
 
 car::vif(vif_model)
+```
 
-::: {.callout-warning}
+Several behavioral variables are likely correlated. Households that shop frequently may also spend more, purchase more products, and visit more departments. This creates a multicollinearity concern because the regression may be counting similar aspects of customer engagement multiple times. PCA can summarize these related variables into broader dimensions, but the components are less directly interpretable than the original variables. We can use the VIF results to determine whether the correlations are high enough to be of concern.
 
-YOUR INSIGHT: Explain multicollinearity
+# 8. Predicted Return Rates and Marketing Allocation
 
-Discuss whether frequency, monetary value, product diversity, and category count measure overlapping behavior. Explain whether PCA or clusters improve the model, simplify it, or make interpretation more difficult.
-:::
-
-8. Predicted Return Rates and Marketing Allocation
-
+```{r}
 all_predictions <- predict(
   logistic_fit,
   new_data = model_data,
@@ -506,16 +566,19 @@ segment_prediction_summary <- customer_data |>
 
 knitr::kable(segment_prediction_summary, digits = 3)
 
-8.1 Budget proposal
+```
+
+## 8.1 Budget proposal
 
 Replace the example values with your own evidence-based allocation.
 
+```{r}
 budget_plan <- tribble(
   ~segment, ~allocation, ~marketing_action,
-  "REPLACE WITH SEGMENT 1", 250000, "REPLACE WITH ACTION",
-  "REPLACE WITH SEGMENT 2", 400000, "REPLACE WITH ACTION",
-  "REPLACE WITH SEGMENT 3", 100000, "REPLACE WITH ACTION",
-  "REPLACE WITH SEGMENT 4", 250000, "REPLACE WITH ACTION"
+  "Bargain Customers", 550000, "Targeted promotions and coupons",
+  "Fleeting Customers", 200000, "Text based reminders and re-engagement",
+  "Loyal Customers", 100000, "Loyalty rewards and personalized recognition",
+  "Prospective Customers", 150000, "Growth focused offers"
 )
 
 budget_table <- segment_prediction_summary |>
@@ -531,41 +594,38 @@ budget_table |>
   knitr::kable(caption = "Proposed $1 Million Marketing Allocation")
 
 stopifnot(sum(budget_plan$allocation) == 1000000)
+```
 
-::: {.callout-warning}
+How I would allocate the 1,000,000 dollars:
 
-YOUR INSIGHT: Defend the allocation
+Bargain Customers - These are the people that I would like to get into the store and keep there. I would spend \$550,000 on coupons but also advertising. This money could be used towards something like a rotating coupon that touches on multiple domains of products inside of the store, leading shoppers to do more 'one stop shopping' with the coupons getting them inside the door. This category holds the most people and therefore deserves the most budget. I think that since they already like the store, maybe they can be turned into customers that do all their shopping there.
 
-Explain why each segment received its allocation, why the allocation is unequal, why the highest predicted-return group did or did not receive the most money, what action will be used, what metric will determine success, and how you would test whether spending caused additional purchases.
-:::
+Fleeting Customers - These people are the ones who used to shop at the store and spent a good amount of money but recently have stopped coming into the store. I would allocate \$200,000 to this group but more than the fleeting customers would benefit. I would create a text based advertising system that could give text exclusive deals or codes that would get people into the shop more. The texts would be based on recency and the deals would be too good to refuse. Since this category has much less people in it than the loyal and bargain customers, there would be a large budget to give out premium coupons.
 
-9. Limitations and Experimental Design
+Loyal Customers - The backbone of the store, the loyal customers do the most shopping and buy the largest range of products. In order to reward them for this I would overhaul the points system that is in store and maybe introduce a raffle based prize that each transaction feeds tickets into. A reward points system could also work. Something like that could benefit the people who spend a lot of money in the store while leading those who don't spend a lot of money to maybe spend more.
+
+Prospective Customers - These are the people that maybe have stopped in the store but not super consistently and maybe shop somewhere else. I would use \$150,000 to put out growth focused offers. What I mean by this is implementing some sort of first time customer or signup bonus that gives someone an incentive to continue shopping. An example of this in action could be a stamp card program, and the first time they get two stamps. These people would also presumably be able to see the newspaper advertisements designed for the bargain shoppers.
+
+# 9. Limitations and Experimental Design
 
 Discuss limitations such as:
 
-The data may represent a sample rather than the complete customer base.
+- The data may represent a sample rather than the complete customer base.
+- Demographic midpoint values are approximations.
+- Return prediction is not the same as incremental marketing response.
+- K-means assumes a particular geometric structure.
+- The budget allocation is based on assumptions rather than a randomized experiment.
 
-Demographic midpoint values are approximations.
-
-Return prediction is not the same as incremental marketing response.
-
-K-means assumes a particular geometric structure.
-
-The budget allocation is based on assumptions rather than a randomized experiment.
-
-::: {.callout-tip}
-
-Recommended experiment
+::: callout-tip
+## Recommended experiment
 
 Within each segment, randomly assign some households to receive the marketing campaign and others to a control group. Compare purchase rate, revenue, or profit between the groups. This estimates the incremental effect of marketing rather than simply identifying customers who would have returned anyway.
 :::
 
-10. Final Conclusions
+# 10. Final Conclusions
 
-::: {.callout-warning}
+::: callout-warning
+## YOUR INSIGHT: Final recommendation
 
-YOUR INSIGHT: Final recommendation
-
-Conclude with a direct recommendation to the company. State which customers should receive the most attention, which should receive low-cost communication, and how the $1,000,000 allocation supports protecting value, encouraging growth, and controlling marketing costs.
+Conclude with a direct recommendation to the company. State which customers should receive the most attention, which should receive low-cost communication, and how the \$1,000,000 allocation supports protecting value, encouraging growth, and controlling marketing costs.
 :::
-

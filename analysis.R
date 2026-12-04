@@ -1,5 +1,3 @@
-
-
 # Project 3: Customer Segmentation, Retention Modeling, and Marketing Allocation
 # Math 167R
 #
@@ -159,11 +157,16 @@ pca_input <- customer_data |>
     recency, frequency, monetary, avg_basket,
     product_diversity, category_count, manufacturer_count,
     coupon_rate, age_mid, income_mid, household_size_numeric
-  ) |>
-  drop_na()
+  )
 
 pca_variables <- pca_input |>
-  select(-household_id)
+  select(-household_id) |>
+  # Keep all households in the PCA. Missing demographic values are replaced
+  # with the median of the observed values for that variable.
+  mutate(across(
+    everything(),
+    ~ replace_na(.x, median(.x, na.rm = TRUE))
+  ))
 
 pca_result <- prcomp(pca_variables, center = TRUE, scale. = TRUE)
 
@@ -190,7 +193,10 @@ pca_scores <- as_tibble(pca_result$x[, 1:3]) |>
 customer_data <- customer_data |>
   left_join(pca_scores, by = "household_id")
 
-ggplot(customer_data, aes(PC1, PC2)) +
+ggplot(
+  customer_data |> filter(!is.na(PC1), !is.na(PC2)),
+  aes(PC1, PC2)
+) +
   geom_point(alpha = 0.35) +
   theme_minimal() +
   labs(title = "Households on the First Two Principal Components")
@@ -282,7 +288,15 @@ model_data <- customer_data |>
   mutate(
     retained = factor(retained, levels = c(0, 1), labels = c("no", "yes")),
     cluster = factor(cluster),
-    segment = factor(segment)
+    segment = factor(segment),
+    # These transformations allow an ordinary logistic model to capture
+    # diminishing returns and simple nonlinear relationships.
+    log_monetary = log1p(monetary),
+    log_frequency = log1p(frequency),
+    log_product_diversity = log1p(product_diversity),
+    recency_squared = recency^2,
+    frequency_recency = frequency * recency,
+    coupon_recency = coupon_rate * recency
   ) |>
   drop_na()
 
@@ -298,9 +312,12 @@ logistic_recipe <- recipe(
   retained ~ .,
   data = train_data
 ) |>
-  step_rm(household_id, segment) |>
+  # The cluster indicator is omitted from this baseline model because it can
+  # create separation. A separate cluster comparison can be added later.
+  step_rm(household_id, segment, cluster) |>
   step_impute_median(all_numeric_predictors()) |>
   step_normalize(all_numeric_predictors()) |>
+  step_zv(all_predictors()) |>
   step_dummy(all_nominal_predictors())
 
 logistic_workflow <- workflow() |>
@@ -320,6 +337,19 @@ print(metric_set(accuracy, sensitivity, specificity, ppv)(
 print(roc_auc(test_predictions, truth = retained, .pred_yes))
 
 print(conf_mat(test_predictions, truth = retained, estimate = .pred_class))
+
+# Cross-validation checks whether performance is consistent across multiple
+# train/test partitions rather than depending on one random split.
+cv_folds <- vfold_cv(model_data, v = 5, strata = retained)
+
+cv_results <- fit_resamples(
+  logistic_workflow,
+  resamples = cv_folds,
+  metrics = metric_set(roc_auc, accuracy, sens, spec),
+  control = control_resamples(save_pred = TRUE)
+)
+
+print(collect_metrics(cv_results))
 
 test_predictions |>
   roc_curve(truth = retained, .pred_yes) |>
@@ -404,5 +434,4 @@ write_csv(budget_table, "budget_table.csv")
 # FINAL BUSINESS QUESTION:
 # How would you run a randomized treatment/control experiment to determine
 # whether the marketing spending caused additional purchases?
-
 
