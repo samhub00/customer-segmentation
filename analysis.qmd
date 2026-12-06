@@ -608,24 +608,12 @@ Prospective Customers - These are the people that maybe have stopped in the stor
 
 # 9. Limitations and Experimental Design
 
-Discuss limitations such as:
-
 - The data may represent a sample rather than the complete customer base.
 - Demographic midpoint values are approximations.
 - Return prediction is not the same as incremental marketing response.
 - K-means assumes a particular geometric structure.
 - The budget allocation is based on assumptions rather than a randomized experiment.
 
-::: callout-tip
-## Recommended experiment
-
-Within each segment, randomly assign some households to receive the marketing campaign and others to a control group. Compare purchase rate, revenue, or profit between the groups. This estimates the incremental effect of marketing rather than simply identifying customers who would have returned anyway.
-:::
-
 # 10. Final Conclusions
 
-::: callout-warning
-## YOUR INSIGHT: Final recommendation
-
-Conclude with a direct recommendation to the company. State which customers should receive the most attention, which should receive low-cost communication, and how the \$1,000,000 allocation supports protecting value, encouraging growth, and controlling marketing costs.
-:::
+I would spend my marketing budget in a way that fosters new growth for the store. Getting people in the doors seems to be random and doesnt deserve much monetary focus. The best way to get more customers in the store is increase the amount of shopping. By putting money into things like coupons, our regular customers benefit as well as our couponing customers. These coupons will also attract people from the street who see the ads in things like the newspaper. 
