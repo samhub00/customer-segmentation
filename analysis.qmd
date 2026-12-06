@@ -37,11 +37,6 @@ data(transactions_sample)
 data(products)
 ```
 
-::: callout-warning
-## YOUR INSIGHT: Write this last
-
-Summarize the number of households, overall return rate, main segments, logistic regression ROC-AUC, and recommended budget allocation.
-:::
 
 # 2. Research Design and Business Question
 
